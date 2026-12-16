@@ -8,6 +8,7 @@ import numpy as np
 import xarray as xr
 from hyp3lib.aws import S3_CLIENT, upload_file_to_s3
 
+from hyp3_snow.fsca import zero_snow_free
 from hyp3_snow.gunw_corrections import remove_ionosphere, remove_troposphere
 from hyp3_snow.io.dem import dem_on_grid, get_dem_for_gunw
 from hyp3_snow.io.geotiff import read_geotiff, write_geotiff
@@ -21,7 +22,6 @@ from hyp3_snow.io.gunw import (
 )
 from hyp3_snow.io.snotel import search_snotel
 from hyp3_snow.lia import local_incidence_angle
-from hyp3_snow.nearest_neighbor_swe_retrieval.fsca import zero_snow_free
 from hyp3_snow.phase_referencing import reference_using_all_snotels
 from hyp3_snow.phase_to_swe import phase_to_swe_change
 

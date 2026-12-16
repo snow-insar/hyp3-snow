@@ -9,4 +9,5 @@
   gunw_corrections.py    removing the GUNW's ionosphere and troposphere phase screens
   phase_referencing.py   referencing phase to SNOTEL stations
   phase_to_swe.py        phase to SWE change and back (Leinss et al. 2015)
+  fsca.py                setting snow-free pixels to 0 with SPIReS
 """

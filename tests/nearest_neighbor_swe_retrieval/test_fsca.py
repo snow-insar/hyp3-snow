@@ -2,7 +2,7 @@
 import numpy as np
 
 import conftest as synthetic
-from hyp3_snow.nearest_neighbor_swe_retrieval.fsca import zero_snow_free
+from hyp3_snow.fsca import zero_snow_free
 
 TIMES = (synthetic.overpass("2026-01-14"), synthetic.overpass("2026-02-07"))
 
@@ -41,7 +41,7 @@ def test_pixel_with_no_snow_cover_value_is_kept(swe_grid, fake_fsca):
 
 def test_asks_for_snow_cover_on_the_two_dates(monkeypatch, swe_grid, fake_fsca):
     asked = []
-    module = "hyp3_snow.nearest_neighbor_swe_retrieval.fsca"
+    module = "hyp3_snow.fsca"
     monkeypatch.setattr(f"{module}.download_fsca", lambda footprint, date, spires_dir: asked.append(date) or date)
     zero_snow_free(swe_grid(0.05), synthetic.EPSG, None, TIMES, "spires")
     assert asked == ["2026-01-14", "2026-02-07"]

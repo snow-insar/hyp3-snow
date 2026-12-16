@@ -141,7 +141,7 @@ def fake_fsca(monkeypatch):
     """Stand in for SPIReS. Returns a dict to fill with a snow fraction grid per date (YYYY-MM-DD); other dates are
     fully snow covered."""
     snow_fractions = {}
-    module = "hyp3_snow.nearest_neighbor_swe_retrieval.fsca"
+    module = "hyp3_snow.fsca"
     monkeypatch.setattr(f"{module}.download_fsca", lambda footprint, date, spires_dir: date)
     monkeypatch.setattr(f"{module}.read_fsca", lambda date: date)
     monkeypatch.setattr(
