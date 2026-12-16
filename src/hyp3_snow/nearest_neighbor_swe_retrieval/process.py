@@ -1,13 +1,14 @@
 """HyP3 process for the uncorrected SWE change retrieval from one NISAR GUNW."""
 import argparse
 import logging
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
 import xarray as xr
 from hyp3lib.aws import S3_CLIENT, upload_file_to_s3
 
+from hyp3_snow.constants import NISAR_REPEAT_DAYS
 from hyp3_snow.fsca import zero_snow_free
 from hyp3_snow.gunw_corrections import remove_ionosphere, remove_troposphere
 from hyp3_snow.io.dem import dem_on_grid, get_dem_for_gunw
@@ -80,10 +81,10 @@ def retrieve_cumulative_swe_from_change(swe_changes):
 def main():
     """Entry point of the retrieval (++process nearest_neighbor_swe_retrieval).
 
-    Writes {track}_{frame}_{date1}_{date2}_swe_change.tif and, when the past pairs lead to this one without a gap,
-    {track}_{frame}_{date2}_swe.tif. The bucket keeps, under {bucket-root}/{track}/{frame}, every SWE change and
-    SWE file of the frame, so that each new pair finds the pairs before it. The products of this job also go under
-    --bucket-prefix, as for any HyP3 job. Without a bucket, the working folder plays the first part.
+    Writes {track}_{frame}_{date1}_{date2}_swe_change.tif and, when the pairs run from the start of the water year
+    to this one without a gap, {track}_{frame}_{date2}_swe.tif. The bucket keeps, under
+    {bucket-root}/{track}/{frame}, every SWE change and SWE file of the frame, so that each new pair finds the pairs
+    before it. The products of this job also go under --bucket-prefix, as for any HyP3 job. Without a bucket, the working folder plays the first part.
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("granule", help="Name of the NISAR GUNW granule at ASF")
@@ -130,16 +131,19 @@ def main():
             past.append((start, end, past_change))
     past.sort(key=lambda pair: pair[0])
 
-    # The cumulative SWE needs every pair up to this one: each past pair must end on the date the next one starts
+    # The cumulative SWE needs every pair of the water year up to this one. NISAR rarely passes over on 1 October, so
+    # the first pair must either span it or start at the first pass after it, which is less than one repeat later
+    first_pass_limit = water_year_start + timedelta(days=NISAR_REPEAT_DAYS)
+    # Each past pair must end on the date the next one starts
     pairs = [(start, end) for start, end, past_change in past] + [(date1, date2)]
     ends = [end for start, end in pairs[:-1]]
     next_starts = [start for start, end in pairs[1:]]
-    if ends == next_starts:
+    if pairs[0][0] < first_pass_limit and ends == next_starts:
         swe = retrieve_cumulative_swe_from_change([past_change for start, end, past_change in past] + [swe_change])
         tags = {"start_date": pairs[0][0].isoformat(), "end_date": date2.isoformat()}
         product_paths.append(write_geotiff(swe, epsg, work_dir / f"{name}_{date2:%Y%m%d}_swe.tif", tags))
     else:
-        log.warning("Past SWE changes do not lead to %s without a gap, so no cumulative SWE is written", date1)
+        log.warning("No cumulative SWE: the pairs do not run from %s to %s without a gap", water_year_start, date2)
 
     # Put the files in the frame's folder and in this job's folder
     if args.bucket:

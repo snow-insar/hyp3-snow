@@ -118,34 +118,34 @@ def run_main(monkeypatch, tmp_path, make_gunw, dem_path, fake_snotel, fake_fsca)
 
 
 def test_main_writes_the_first_pair_and_its_cumulative_swe(run_main):
-    assert run_main("2025-12-21", "2026-01-14") == ["077_024_20251221_20260114_swe_change.tif", "077_024_20260114_swe.tif"]
-    swe_change, swe = read_geotiff("077_024_20251221_20260114_swe_change.tif"), read_geotiff("077_024_20260114_swe.tif")
-    np.testing.assert_allclose(swe_change, synthetic.true_swe_change("2025-12-21", "2026-01-14"), atol=1e-5)
+    assert run_main("2025-09-27", "2026-01-14") == ["077_024_20250927_20260114_swe_change.tif", "077_024_20260114_swe.tif"]
+    swe_change, swe = read_geotiff("077_024_20250927_20260114_swe_change.tif"), read_geotiff("077_024_20260114_swe.tif")
+    np.testing.assert_allclose(swe_change, synthetic.true_swe_change("2025-09-27", "2026-01-14"), atol=1e-5)
     np.testing.assert_array_equal(swe, swe_change)
     for product in (swe_change, swe):
-        assert (product.attrs["start_date"], product.attrs["end_date"]) == ("2025-12-21", "2026-01-14")
+        assert (product.attrs["start_date"], product.attrs["end_date"]) == ("2025-09-27", "2026-01-14")
 
 
 def test_main_adds_consecutive_pairs(run_main):
-    run_main("2025-12-21", "2026-01-14")
+    run_main("2025-09-27", "2026-01-14")
     names = run_main("2026-01-14", "2026-02-07")
     assert "077_024_20260114_20260207_swe_change.tif" in names and "077_024_20260207_swe.tif" in names
     swe = read_geotiff("077_024_20260207_swe.tif")
-    np.testing.assert_allclose(swe, synthetic.true_swe_change("2025-12-21", "2026-02-07"), atol=2e-5)
-    assert (swe.attrs["start_date"], swe.attrs["end_date"]) == ("2025-12-21", "2026-02-07")
+    np.testing.assert_allclose(swe, synthetic.true_swe_change("2025-09-27", "2026-02-07"), atol=2e-5)
+    assert (swe.attrs["start_date"], swe.attrs["end_date"]) == ("2025-09-27", "2026-02-07")
 
 
 def test_main_rerun_of_a_pair_does_not_change_the_chain(run_main):
-    run_main("2025-12-21", "2026-01-14")
+    run_main("2025-09-27", "2026-01-14")
     run_main("2026-01-14", "2026-02-07")
     before = read_geotiff("077_024_20260207_swe.tif")
-    run_main("2025-12-21", "2026-01-14")
+    run_main("2025-09-27", "2026-01-14")
     run_main("2026-01-14", "2026-02-07")
     np.testing.assert_array_equal(read_geotiff("077_024_20260207_swe.tif"), before)
 
 
 def test_main_writes_no_cumulative_swe_after_a_gap(run_main, caplog):
-    run_main("2025-12-21", "2026-01-14")
+    run_main("2025-09-27", "2026-01-14")
     with caplog.at_level(logging.WARNING):
         names = run_main("2026-01-26", "2026-02-07")
     assert "077_024_20260126_20260207_swe_change.tif" in names
@@ -153,10 +153,23 @@ def test_main_writes_no_cumulative_swe_after_a_gap(run_main, caplog):
     assert "without a gap" in caplog.text
 
 
+def test_main_writes_no_cumulative_swe_when_the_pairs_start_a_repeat_after_october_1(run_main, caplog):
+    with caplog.at_level(logging.WARNING):
+        run_main("2025-10-13", "2026-01-14")
+        names = run_main("2026-01-14", "2026-02-07")
+    assert names == ["077_024_20251013_20260114_swe_change.tif", "077_024_20260114_20260207_swe_change.tif"]
+    assert "2025-10-01" in caplog.text
+
+
+@pytest.mark.parametrize("start", ["2025-10-01", "2025-10-12"])
+def test_main_writes_the_cumulative_swe_from_the_first_pass_of_the_water_year(run_main, start):
+    assert "077_024_20260114_swe.tif" in run_main(start, "2026-01-14")
+
+
 def test_main_leaves_out_pairs_of_an_earlier_water_year(run_main):
     run_main("2025-09-06", "2025-09-18")
-    names = run_main("2025-12-21", "2026-01-14")
+    names = run_main("2025-09-27", "2026-01-14")
     assert "077_024_20260114_swe.tif" in names
     np.testing.assert_array_equal(
-        read_geotiff("077_024_20260114_swe.tif"), read_geotiff("077_024_20251221_20260114_swe_change.tif")
+        read_geotiff("077_024_20260114_swe.tif"), read_geotiff("077_024_20250927_20260114_swe_change.tif")
     )

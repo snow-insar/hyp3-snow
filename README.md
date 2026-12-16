@@ -10,6 +10,7 @@ For one NISAR GUNW it:
 2. Shifts the full-scene phase to agree with the SWE change at the SNOTEL stations in the frame.
 3. Converts phase to SWE change (Leinss et al., 2015).
 4. Sets the change to 0 where SPIReS snow cover reads 0 on both dates.
+5. Calculates the cumulative SWE, if SWE changes are available from the start of the water year (October 1). The first pair can span October 1 or start at the first NISAR pass after it, up to 12 days later.
 
 ## Running it
 

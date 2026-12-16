@@ -10,6 +10,9 @@ GRIDS_GROUP = 'science/LSAR/GUNW/grids'
 RADAR_GRID_GROUP = 'science/LSAR/GUNW/metadata/radarGrid'
 IDENTIFICATION_GROUP = 'science/LSAR/identification'
 
+# NISAR passes over a frame every this many days
+NISAR_REPEAT_DAYS = 12
+
 # NISAR DEM v1.2 mosaic at ASF: Copernicus-derived, heights in meters above the WGS84 ellipsoid
 NISAR_DEM_URL = 'https://nisar.asf.earthdatacloud.nasa.gov/NISAR/DEM/v1.2/EPSG4326/EPSG4326.vrt'
 # How the DEM is resampled onto the phase grid: the name of a rasterio Resampling method
