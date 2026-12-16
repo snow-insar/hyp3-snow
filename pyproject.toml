@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hyp3-snow"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "asf_search",
+    "h5py",
+    "hyp3lib",
+    "netCDF4",
+    "numpy",
+    "pandas",
+    "rasterio",
+    "requests",
+    "scipy",
+    "shapely",
+    "xarray",
+]
+
+[project.entry-points.hyp3]
+nearest_neighbor_swe_retrieval = "hyp3_snow.nearest_neighbor_swe_retrieval.process:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
