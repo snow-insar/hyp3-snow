@@ -36,12 +36,14 @@ WORKDIR /home/conda/
 
 COPY --chown=${CONDA_UID}:${CONDA_GID} . /hyp3-snow/
 
-# Create the hyp3-snow environment, make it the one a login shell starts in, and install the package into it
+# Create the hyp3-snow environment, make it the one a login shell starts in, and install the package into it.
+# --no-deps: the environment already holds every dependency, and without it pip tries to compile gdal from
+# source, because hyp3lib asks for an older gdal than conda-forge installs
 RUN mamba env create -f /hyp3-snow/environment.yml && \
     conda clean -afy && \
     conda activate hyp3-snow && \
     sed -i 's/conda activate base/conda activate hyp3-snow/g' /home/conda/.profile && \
-    python -m pip install --no-cache-dir /hyp3-snow
+    python -m pip install --no-deps --no-cache-dir /hyp3-snow
 
 ENTRYPOINT ["/hyp3-snow/src/hyp3_snow/etc/entrypoint.sh"]
 CMD ["-h"]
