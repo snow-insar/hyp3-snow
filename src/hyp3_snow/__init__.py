@@ -3,6 +3,7 @@
   __main__.py                          HyP3 entry point: hands over to the process named by ++process
   nearest_neighbor_swe_retrieval/      SWE change and cumulative SWE from NISAR GUNWs
   io/                                  reading, writing and downloading data
+  etc/                                 entry point script of the Docker image
 
   constants.py           physical constants, product paths, URLs and settings
   lia.py                 local incidence angle from a DEM and the GUNW look vectors

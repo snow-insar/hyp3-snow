@@ -84,7 +84,8 @@ def main():
     Writes {track}_{frame}_{date1}_{date2}_swe_change.tif and, when the pairs run from the start of the water year
     to this one without a gap, {track}_{frame}_{date2}_swe.tif. The bucket keeps, under
     {bucket-root}/{track}/{frame}, every SWE change and SWE file of the frame, so that each new pair finds the pairs
-    before it. The products of this job also go under --bucket-prefix, as for any HyP3 job. Without a bucket, the working folder plays the first part.
+    before it. The products of this job also go under --bucket-prefix, as for any HyP3 job. Without a bucket, the
+    working folder plays the first part.
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("granule", help="Name of the NISAR GUNW granule at ASF")
