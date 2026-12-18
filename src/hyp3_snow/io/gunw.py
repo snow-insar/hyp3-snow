@@ -25,6 +25,9 @@ def read_gunw(gunw_path, frequency='frequencyA', polarization='HH', valid_only=F
     mark both the reference and the secondary as valid, which it defines as fully focused data. With `water_mask`,
     they are NaN wherever the product's mask flags water.
 
+    validDataMask came with processor P05036 (product version 1.0.20). An older GUNW, such as one from P05023, does not
+    have it, and `valid_only` raises a ValueError on it.
+
     A GUNW has no layover or shadow mask (checked on processors P05023 and P05036: the processing ran with
     write_layover_shadow off), so there is no option for one here. Those two masks are to be made separately for
     each frame.
@@ -40,6 +43,8 @@ def read_gunw(gunw_path, frequency='frequencyA', polarization='HH', valid_only=F
 
         # validDataMask is 3 where both acquisitions are valid: bit 1 for the reference, bit 0 for the secondary
         if valid_only:
+            if 'validDataMask' not in layer:
+                raise ValueError(f'{Path(gunw_path).name} has no validDataMask. Use a GUNW from processor P05036 or later')
             valid = layer['validDataMask'][:] == 3
             unwrapped_phase, coherence, ionosphere = (data.where(valid) for data in (unwrapped_phase, coherence, ionosphere))
 

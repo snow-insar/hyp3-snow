@@ -71,6 +71,21 @@ def test_read_gunw_valid_only_blanks_pixels_not_valid_in_both_acquisitions(make_
     assert gunw.unwrapped_phase.attrs["units"] == "rad"
 
 
+def test_read_gunw_valid_only_raises_on_a_gunw_without_the_valid_mask(make_gunw):
+    import h5py
+
+    from hyp3_snow.constants import GRIDS_GROUP
+
+    path = make_gunw("2026-01-14", "2026-02-07")
+    # GUNWs from before processor P05036 have no validDataMask
+    with h5py.File(path, "a") as gunw_file:
+        del gunw_file[f"{GRIDS_GROUP}/frequencyA/unwrappedInterferogram/HH/validDataMask"]
+
+    read_gunw(path)
+    with pytest.raises(ValueError, match="P05036"):
+        read_gunw(path, valid_only=True)
+
+
 def test_read_gunw_water_mask_blanks_water_only(make_gunw):
     import h5py
 
