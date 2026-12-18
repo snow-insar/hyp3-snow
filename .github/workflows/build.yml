@@ -1,5 +1,6 @@
-# Builds the Docker image of each publish and pushes it to ghcr.io/snow-insar/hyp3-snow, tagged with the commit
-# and as latest. This file is kept in public/.github/workflows/ of the development repo.
+# Builds the Docker image of each publish and pushes it to ghcr.io/snow-insar/hyp3-snow, tagged with the commit,
+# as latest and as test. The HyP3 test deployment pulls the test tag and the production deployment pulls latest.
+# This file is kept in public/.github/workflows/ of the development repo.
 name: Build
 
 on:
@@ -18,3 +19,19 @@ jobs:
       user: ${{ github.actor }}
     secrets:
       USER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  tag-test:
+    # The reusable workflow adds only the latest tag, so point the test tag at the same image
+    needs: call-docker-ghcr-workflow
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add test tag
+        run: docker buildx imagetools create --tag ghcr.io/snow-insar/hyp3-snow:test ghcr.io/snow-insar/hyp3-snow:${{ github.sha }}
