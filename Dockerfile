@@ -6,8 +6,7 @@ LABEL org.opencontainers.image.title="HyP3 snow"
 LABEL org.opencontainers.image.description="HyP3 plugin that estimates snow water equivalent from NISAR interferograms."
 LABEL org.opencontainers.image.licenses="BSD-3-Clause"
 LABEL org.opencontainers.image.url="https://github.com/snow-insar/hyp3-snow"
-# No org.opencontainers.image.source label: GitHub would tie the image to the repo it names, and the image is
-# pushed by the private repo's workflow, which may only write images tied to its own repo
+LABEL org.opencontainers.image.source="https://github.com/snow-insar/hyp3-snow"
 LABEL org.opencontainers.image.documentation="https://hyp3-docs.asf.alaska.edu"
 
 # Dynamic labels to define at build time via `docker build --label`

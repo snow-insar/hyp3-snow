@@ -1,0 +1,27 @@
+# Runs the tests on each publish and on pull requests. This file is kept in public/.github/workflows/ of the
+# development repo.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-file: environment.yml
+
+      - name: Install the package and run its tests
+        shell: bash -el {0}
+        run: |
+          python -m pip install --no-deps .
+          python -m pytest tests

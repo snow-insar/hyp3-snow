@@ -1,0 +1,20 @@
+# Builds the Docker image of each publish and pushes it to ghcr.io/snow-insar/hyp3-snow, tagged with the commit
+# and as latest. This file is kept in public/.github/workflows/ of the development repo.
+name: Build
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  call-docker-ghcr-workflow:
+    # Docs: https://github.com/ASFHyP3/actions
+    uses: ASFHyP3/actions/.github/workflows/reusable-docker-ghcr.yml@v0.22.1
+    permissions:
+      contents: read
+      packages: write
+    with:
+      version_tag: ${{ github.sha }}
+      user: ${{ github.actor }}
+    secrets:
+      USER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
