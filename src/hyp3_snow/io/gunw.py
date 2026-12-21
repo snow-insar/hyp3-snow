@@ -121,6 +121,12 @@ def get_track_frame(gunw_path):
         return int(identification['trackNumber'][()]), int(identification['frameNumber'][()])
 
 
+def get_epsg(gunw_path, frequency='frequencyA', polarization='HH'):
+    """EPSG code of the UTM zone a NISAR GUNW's unwrapped phase is gridded in."""
+    with h5py.File(gunw_path, 'r') as gunw_file:
+        return int(gunw_file[f'{GRIDS_GROUP}/{frequency}/unwrappedInterferogram/{polarization}/projection'][()])
+
+
 def get_footprint(gunw_path):
     """Footprint of a NISAR GUNW as a shapely polygon in longitude and latitude."""
     with h5py.File(gunw_path, 'r') as gunw_file:

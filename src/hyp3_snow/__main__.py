@@ -14,7 +14,7 @@ def main():
     """HyP3 entry point for hyp3_snow: hand over to the process named by ++process."""
     # '+' prefix so the process's own '-' and '--' arguments, -h included, pass through untouched
     parser = ArgumentParser(prefix_chars="+", add_help=False)
-    parser.add_argument("++process", choices=["nearest_neighbor_swe_retrieval"], default="nearest_neighbor_swe_retrieval")
+    parser.add_argument("++process", choices=["nearest_neighbor_swe_retrieval", "modeling"], default="nearest_neighbor_swe_retrieval")
     args, unknowns = parser.parse_known_args()
 
     # The NISAR DEM and the GUNW download both log in to Earthdata through ~/.netrc

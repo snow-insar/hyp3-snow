@@ -5,11 +5,17 @@ import sys
 
 import numpy as np
 import pytest
+from rasterio.warp import transform_bounds
 
 import conftest as synthetic
 from hyp3_snow.io.geotiff import read_geotiff
 from hyp3_snow.nearest_neighbor_swe_retrieval import process
 from hyp3_snow.phase_to_swe import phase_to_swe_change, swe_change_to_phase
+
+# A box in longitude and latitude around columns 5 to 14 and rows 4 to 11 of the synthetic grid, with the station in it
+BOUNDS = list(
+    transform_bounds(synthetic.EPSG, 4326, synthetic.X[5], synthetic.Y[11], synthetic.X[14], synthetic.Y[4])
+)
 
 
 def test_phase_to_swe_change_value():
@@ -58,6 +64,23 @@ def test_swe_change_is_nan_where_the_gunw_is_not_valid(make_gunw, dem_path, fake
     assert np.isnan(swe_change.values[15:, 15:]).all()
     expected = synthetic.true_swe_change("2026-01-14", "2026-02-07")
     np.testing.assert_allclose(swe_change.values[:15], expected[:15], atol=1e-5)
+
+
+def test_swe_change_with_bounds_is_cut_to_the_box(make_gunw, dem_path, fake_snotel, fake_fsca):
+    swe_change = process.retrieve_nearest_neighbor_swe_change(
+        make_gunw("2026-01-14", "2026-02-07"), dem_path, "spires", bounds=BOUNDS
+    )
+    np.testing.assert_array_equal(swe_change.x, synthetic.X[5:15])
+    np.testing.assert_array_equal(swe_change.y, synthetic.Y[4:12])
+    expected = synthetic.true_swe_change("2026-01-14", "2026-02-07")[4:12, 5:15]
+    np.testing.assert_allclose(swe_change, expected, atol=1e-5)
+
+
+def test_swe_change_with_bounds_off_the_gunw_fails(make_gunw, dem_path, fake_snotel, fake_fsca):
+    with pytest.raises(ValueError, match="do not overlap the GUNW"):
+        process.retrieve_nearest_neighbor_swe_change(
+            make_gunw("2026-01-14", "2026-02-07"), dem_path, "spires", bounds=[10.0, 10.0, 10.1, 10.1]
+        )
 
 
 def test_swe_change_needs_a_station(monkeypatch, make_gunw, dem_path, fake_snotel, fake_fsca, station):
@@ -109,8 +132,8 @@ def run_main(monkeypatch, tmp_path, make_gunw, dem_path, fake_snotel, fake_fsca)
     monkeypatch.chdir(work_dir)
     monkeypatch.setattr(process, "download_gunw", lambda granule, out_dir: granule)
 
-    def run(start, end):
-        monkeypatch.setattr(sys, "argv", ["nearest_neighbor_swe_retrieval", str(make_gunw(start, end))])
+    def run(start, end, *arguments):
+        monkeypatch.setattr(sys, "argv", ["nearest_neighbor_swe_retrieval", str(make_gunw(start, end)), *arguments])
         process.main()
         return sorted(path.name for path in work_dir.glob("077_024_*.tif"))
 
@@ -173,3 +196,45 @@ def test_main_leaves_out_pairs_of_an_earlier_water_year(run_main):
     np.testing.assert_array_equal(
         read_geotiff("077_024_20260114_swe.tif"), read_geotiff("077_024_20250927_20260114_swe_change.tif")
     )
+
+
+def test_main_with_bounds_keeps_its_own_chain(run_main):
+    # HyP3 passes the box as one space-separated string
+    box = " ".join(str(value) for value in BOUNDS)
+    subset = "_subset_" + "_".join(f"{value:g}" for value in BOUNDS)
+    run_main("2025-09-27", "2026-01-14")
+    run_main("2025-09-27", "2026-01-14", "--bounds", box)
+    names = run_main("2026-01-14", "2026-02-07", "--bounds", box)
+    assert f"077_024_20260114_20260207{subset}_swe_change.tif" in names and f"077_024_20260207{subset}_swe.tif" in names
+    # The whole frame has no second pair, so it has no cumulative SWE on the second date
+    assert "077_024_20260207_swe.tif" not in names
+    swe = read_geotiff(f"077_024_20260207{subset}_swe.tif")
+    np.testing.assert_allclose(swe, synthetic.true_swe_change("2025-09-27", "2026-02-07")[4:12, 5:15], atol=2e-5)
+
+
+def test_main_without_bounds_from_hyp3_runs_the_whole_frame(run_main):
+    assert "077_024_20250927_20260114_swe_change.tif" in run_main("2025-09-27", "2026-01-14", "--bounds", "None")
+
+
+def test_main_rejects_bounds_without_four_coordinates(run_main):
+    with pytest.raises(ValueError, match="four coordinates"):
+        run_main("2025-09-27", "2026-01-14", "--bounds", "1 2 3")
+
+
+def test_main_tags_only_the_job_copy_as_a_product(monkeypatch, run_main):
+    # Stand-ins for S3: an empty frame folder, and lists of what is uploaded plainly and through hyp3lib, which tags
+    plain, tagged = [], []
+
+    class Client:
+        def list_objects_v2(self, Bucket, Prefix):
+            return {}
+
+        def upload_file(self, path, bucket, key):
+            plain.append(key)
+
+    monkeypatch.setattr(process, "S3_CLIENT", Client())
+    monkeypatch.setattr(process, "upload_file_to_s3", lambda path, bucket, prefix: tagged.append(f"{prefix}/{path.name}"))
+    run_main("2025-09-27", "2026-01-14", "--bucket", "bucket", "--bucket-prefix", "job")
+    names = ["077_024_20250927_20260114_swe_change.tif", "077_024_20260114_swe.tif"]
+    assert plain == [f"nearest_neighbor_swe_retrieval/077/024/{name}" for name in names]
+    assert tagged == [f"job/{name}" for name in names]
