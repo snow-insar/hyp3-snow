@@ -2,6 +2,7 @@
 import logging
 import shutil
 import sys
+import zipfile
 
 import numpy as np
 import pytest
@@ -233,8 +234,12 @@ def test_main_tags_only_the_job_copy_as_a_product(monkeypatch, run_main):
             plain.append(key)
 
     monkeypatch.setattr(process, "S3_CLIENT", Client())
-    monkeypatch.setattr(process, "upload_file_to_s3", lambda path, bucket, prefix: tagged.append(f"{prefix}/{path.name}"))
+    monkeypatch.setattr(process, "upload_file_to_s3", lambda path, bucket, prefix: tagged.append((prefix, path)))
     run_main("2025-09-27", "2026-01-14", "--bucket", "bucket", "--bucket-prefix", "job")
     names = ["077_024_20250927_20260114_swe_change.tif", "077_024_20260114_swe.tif"]
     assert plain == [f"nearest_neighbor_swe_retrieval/077/024/{name}" for name in names]
-    assert tagged == [f"job/{name}" for name in names]
+    # The job's copy is one zip holding both GeoTIFFs, since HyP3 does not list .tif products
+    ((prefix, zip_path),) = tagged
+    assert (prefix, zip_path.name) == ("job", "077_024_20250927_20260114_swe.zip")
+    with zipfile.ZipFile(zip_path) as archive:
+        assert archive.namelist() == names

@@ -1,6 +1,7 @@
 """HyP3 process for the uncorrected SWE change retrieval from one NISAR GUNW."""
 import argparse
 import logging
+import zipfile
 from datetime import date, timedelta
 from fnmatch import fnmatch
 from pathlib import Path
@@ -102,8 +103,9 @@ def main():
     box add up among themselves and stay apart from the whole frame. The bucket keeps, under
     {bucket-root}/{track}/{frame}, every SWE change and SWE file of the frame, so that each new pair finds the pairs
     before it. The products of this job also go under --bucket-prefix, as for any HyP3 job, and only those copies
-    are tagged as products, which HyP3 deletes after the product lifetime of the deployment. Without a bucket, the
-    working folder plays the first part.
+    are tagged as products, which HyP3 deletes after the product lifetime of the deployment. That copy is one zip,
+    {track}_{frame}_{date1}_{date2}{subset}_swe.zip, because HyP3 lists only .zip, .nc, .geojson and .parquet
+    products. Without a bucket, the working folder plays the first part.
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("granule", help="Name of the NISAR GUNW granule at ASF")
@@ -185,4 +187,9 @@ def main():
     if args.bucket:
         for path in product_paths:
             S3_CLIENT.upload_file(str(path), args.bucket, f"{frame_prefix}/{path.name}")
-            upload_file_to_s3(path, args.bucket, args.bucket_prefix)
+        # HyP3 does not list .tif products, so the job's copy is the GeoTIFFs in one zip
+        zip_path = work_dir / f"{name}_{date1:%Y%m%d}_{date2:%Y%m%d}{subset}_swe.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in product_paths:
+                archive.write(path, path.name)
+        upload_file_to_s3(zip_path, args.bucket, args.bucket_prefix)
