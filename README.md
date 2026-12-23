@@ -34,7 +34,7 @@ GeoTIFFs in meters of SWE, written to the current folder:
 ## Limitations
 
 - A frame needs at least one SNOTEL station.
-- The GUNW must come from processor P05036 or later (acquired from mid-October 2026).
+- GUNWs from before processor P05036 (acquired before mid-October 2026) have no validDataMask; their valid pixels come from the subswath digits of the product's mask instead.
 - The conversion holds for dry snow only.
 - Layover and shadow are not masked.
 

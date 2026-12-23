@@ -1,5 +1,6 @@
 """Read the layers of a NISAR GUNW that the snow retrieval needs."""
 
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import xarray as xr
 
 from hyp3_snow.constants import GRIDS_GROUP, IDENTIFICATION_GROUP, RADAR_GRID_GROUP, SPEED_OF_LIGHT
 from hyp3_snow.io.fetch import retry
+
+log = logging.getLogger(__name__)
 
 
 def read_gunw(gunw_path, frequency='frequencyA', polarization='HH', valid_only=False, water_mask=False):
@@ -26,7 +29,9 @@ def read_gunw(gunw_path, frequency='frequencyA', polarization='HH', valid_only=F
     they are NaN wherever the product's mask flags water.
 
     validDataMask came with processor P05036 (product version 1.0.20). An older GUNW, such as one from P05023, does not
-    have it, and `valid_only` raises a ValueError on it.
+    have it, so `valid_only` falls back to the subswath digits of the product's mask: valid where both the reference
+    and the secondary subswath numbers are nonzero. On a P05036 GUNW (track 120 frame 21, 2026-12-07 to 12-19) that
+    marked valid 9,139,626 of the 9,140,330 pixels validDataMask marks valid, and no pixel it marks invalid.
 
     A GUNW has no layover or shadow mask (checked on processors P05023 and P05036: the processing ran with
     write_layover_shadow off), so there is no option for one here. Those two masks are to be made separately for
@@ -41,11 +46,16 @@ def read_gunw(gunw_path, frequency='frequencyA', polarization='HH', valid_only=F
         ionosphere = xr.DataArray(layer['ionospherePhaseScreen'][:], dims=('y', 'x'), coords=coords)
         epsg = int(layer['projection'][()])
 
-        # validDataMask is 3 where both acquisitions are valid: bit 1 for the reference, bit 0 for the secondary
         if valid_only:
-            if 'validDataMask' not in layer:
-                raise ValueError(f'{Path(gunw_path).name} has no validDataMask. Use a GUNW from processor P05036 or later')
-            valid = layer['validDataMask'][:] == 3
+            if 'validDataMask' in layer:
+                # validDataMask is 3 where both acquisitions are valid: bit 1 for the reference, bit 0 for the secondary
+                valid = layer['validDataMask'][:] == 3
+            else:
+                # Older GUNWs: the tens and ones digits of mask's lowest byte are the reference and secondary
+                # subswath numbers, 0 for an invalid sample; 255 is the fill value
+                log.info('%s has no validDataMask; using the subswath digits of mask instead', Path(gunw_path).name)
+                low = gunw_file[f'{GRIDS_GROUP}/{frequency}/unwrappedInterferogram/mask'][:] & 0xFF
+                valid = (low != 255) & ((low // 10) % 10 > 0) & (low % 10 > 0)
             unwrapped_phase, coherence, ionosphere = (data.where(valid) for data in (unwrapped_phase, coherence, ionosphere))
 
         # The lowest byte of mask is a three digit number whose hundreds digit is 1 on water
