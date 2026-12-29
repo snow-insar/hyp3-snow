@@ -5,7 +5,7 @@ import pytest
 from rasterio.warp import transform
 
 import conftest as synthetic
-from hyp3_snow.phase_referencing import phase_at_stations, reference_phase, reference_using_all_snotels
+from hyp3_snow.phase_referencing import phase_at_stations, snotel_phase_offsets
 from hyp3_snow.phase_to_swe import swe_change_to_phase
 
 
@@ -40,31 +40,31 @@ def test_phase_at_stations_is_nan_off_the_grid_or_with_no_phase(swe_grid):
     assert np.isnan(off_grid[0]) and np.isnan(no_phase[0])
 
 
-def test_reference_phase_shifts_by_the_median_offset(swe_grid):
-    # Offsets of 1, 2 and 9; the station with no measured phase is left out
-    referenced = reference_phase(swe_grid(10.0), [1.5, 3.0, 9.0, np.nan], [0.5, 1.0, 0.0, 0.0])
-    np.testing.assert_allclose(referenced, 8.0)
-
-
-def test_reference_phase_raises_with_no_usable_station(swe_grid):
-    with pytest.raises(ValueError, match="No SNOTEL station"):
-        reference_phase(swe_grid(10.0), [np.nan, 2.0], [1.0, np.nan])
-
-
-def test_reference_using_all_snotels_removes_the_offset(swe_grid, station, fake_snotel):
+def test_snotel_phase_offsets_are_measured_minus_expected(swe_grid, station, fake_snotel):
     times = (synthetic.overpass("2026-01-14"), synthetic.overpass("2026-02-07"))
     true_phase = swe_change_to_phase(synthetic.true_swe_change("2026-01-14", "2026-02-07"), 0.6, synthetic.WAVELENGTH)
-    referenced = reference_using_all_snotels(
+    # A phase that is 7 rad above what the station's SWE change predicts
+    offsets = snotel_phase_offsets(
         swe_grid(true_phase + 7.0), swe_grid(0.6), station, times, synthetic.WAVELENGTH, synthetic.EPSG
     )
-    np.testing.assert_allclose(referenced, true_phase, atol=1e-4)
+    np.testing.assert_allclose(offsets, [7.0], atol=1e-4)
 
 
-def test_reference_using_all_snotels_needs_a_reading_near_each_overpass(monkeypatch, swe_grid, station):
+def test_snotel_phase_offsets_leave_out_a_station_with_no_phase(swe_grid, station, fake_snotel):
+    times = (synthetic.overpass("2026-01-14"), synthetic.overpass("2026-02-07"))
+    # The same station twice, the second moved off the grid where there is no measured phase
+    off_grid = station.assign(longitude=station.longitude + 1.0)
+    offsets = snotel_phase_offsets(
+        swe_grid(3.0), swe_grid(0.6), pd.concat([station, off_grid]), times, synthetic.WAVELENGTH, synthetic.EPSG
+    )
+    assert offsets.shape == (1,)
+
+
+def test_snotel_phase_offsets_need_a_reading_near_each_overpass(monkeypatch, swe_grid, station):
     # The station's only readings are a day before the second overpass
     times = (synthetic.overpass("2026-01-14"), synthetic.overpass("2026-02-07"))
     index = pd.DatetimeIndex([times[0], times[1] - pd.Timedelta(days=1)])
     readings = pd.DataFrame({"swe": [0.1, 0.2]}, index=index)
     monkeypatch.setattr("hyp3_snow.phase_referencing.download_snotel", lambda *args: readings)
     with pytest.raises(ValueError, match="No SNOTEL station"):
-        reference_using_all_snotels(swe_grid(1.0), swe_grid(0.6), station, times, synthetic.WAVELENGTH, synthetic.EPSG)
+        snotel_phase_offsets(swe_grid(1.0), swe_grid(0.6), station, times, synthetic.WAVELENGTH, synthetic.EPSG)

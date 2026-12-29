@@ -10,24 +10,17 @@ import numpy as np
 import shapely
 import xarray as xr
 from hyp3lib.aws import S3_CLIENT, upload_file_to_s3
-from rasterio.warp import transform_bounds
 
 from hyp3_snow.constants import NISAR_REPEAT_DAYS
 from hyp3_snow.fsca import zero_snow_free
-from hyp3_snow.gunw_corrections import remove_ionosphere, remove_troposphere
-from hyp3_snow.io.dem import dem_on_grid, get_dem_for_gunw
+from hyp3_snow.io.dem import get_dem_for_gunw
 from hyp3_snow.io.geotiff import read_geotiff, write_geotiff
 from hyp3_snow.io.gunw import (
     download_gunw,
     get_datetimes,
-    get_footprint,
     get_track_frame,
-    get_wavelength,
-    read_gunw,
 )
-from hyp3_snow.io.snotel import search_snotel
-from hyp3_snow.lia import local_incidence_angle
-from hyp3_snow.phase_referencing import reference_using_all_snotels
+from hyp3_snow.nisar_swe import get_referenced_nisar_phase
 from hyp3_snow.phase_to_swe import phase_to_swe_change
 
 log = logging.getLogger(__name__)
@@ -36,46 +29,21 @@ log = logging.getLogger(__name__)
 def retrieve_nearest_neighbor_swe_change(gunw_path, dem_path, spires_dir, bounds=None):
     """SWE change [meters] over the pair of one NISAR GUNW, on the GUNW's (y, x) grid with its EPSG code in attrs.
 
-    The GUNW's phase has its ionosphere and troposphere screens removed, is referenced to the SNOTEL stations in
-    its footprint, converted to SWE change (Leinss et al. 2015) and set to 0 where SPIReS, downloaded to `spires_dir`,
-    sees no snow on both dates. NaN where there is no phase or the GUNW marks a pixel as not valid or as water.
+    The phase of get_referenced_nisar_phase (ionosphere and troposphere screens removed, referenced to the SNOTEL
+    stations in the footprint) is converted to SWE change (Leinss et al. 2015) and set to 0 where SPIReS, downloaded
+    to `spires_dir`, sees no snow on both dates. NaN where there is no phase or the GUNW marks a pixel as not valid or as water.
 
     With `bounds` (lon_min, lat_min, lon_max, lat_max) [degrees], the GUNW is cut to that box before anything else, so
     the result is on the part of the grid inside the box and only the SNOTEL stations inside it reference the phase.
     """
-    # Read the GUNW, with phase only on land where both acquisitions are valid: its layers, grid, wavelength,
-    # footprint and the two overpass times (UTC)
-    gunw = read_gunw(gunw_path, valid_only=True, water_mask=True)
-    x, y, epsg = gunw.x.values, gunw.y.values, gunw.attrs["epsg"]
-    wavelength = get_wavelength(gunw_path)
-    footprint = get_footprint(gunw_path)
+    # The GUNW's corrected and referenced phase, with its incidence angle, wavelength and footprint
+    nisar = get_referenced_nisar_phase(gunw_path, dem_path, bounds)
+    epsg = nisar.attrs["epsg"]
+    footprint = shapely.from_wkt(nisar.attrs["footprint"])
     times = get_datetimes(gunw_path)
 
-    # Cut the phase grid (y runs north to south) and the footprint to the box; the coarse radar grid stays whole
-    if bounds is not None:
-        x_min, y_min, x_max, y_max = transform_bounds(4326, epsg, *bounds)
-        gunw = gunw.sel(x=slice(x_min, x_max), y=slice(y_max, y_min))
-        if gunw.x.size < 2 or gunw.y.size < 2:
-            raise ValueError(f"The bounds {bounds} do not overlap the GUNW")
-        x, y = gunw.x.values, gunw.y.values
-        footprint = footprint.intersection(shapely.box(*bounds))
-
-    # Terrain on the phase grid, then the phase with the GUNW's own atmosphere screens taken out
-    elevation = dem_on_grid(dem_path, x, y, epsg)
-    incidence_angle = local_incidence_angle(elevation, gunw)
-    phase = remove_ionosphere(gunw.unwrapped_phase, gunw)
-    phase = remove_troposphere(phase, gunw, elevation)
-
-    # SNOTEL stations in the footprint; without one there is nothing to reference the phase to
-    stations = search_snotel(footprint)
-    if stations.empty:
-        raise ValueError("No SNOTEL station in the GUNW footprint to reference the phase to")
-
-    # Shift the whole phase so that, at the stations, it agrees with the phase their SWE changes predict
-    phase = reference_using_all_snotels(phase, incidence_angle, stations, times, wavelength, epsg)
-
     # Phase to SWE change, with no change where SPIReS sees no snow on both dates
-    swe_change = phase_to_swe_change(phase, incidence_angle, wavelength)
+    swe_change = phase_to_swe_change(nisar.phase, nisar.incidence_angle, nisar.attrs["wavelength"])
     swe_change = zero_snow_free(swe_change, epsg, footprint, times, spires_dir)
     return swe_change.assign_attrs(epsg=epsg)
 

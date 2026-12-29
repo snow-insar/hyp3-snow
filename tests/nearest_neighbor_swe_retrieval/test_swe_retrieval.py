@@ -85,7 +85,7 @@ def test_swe_change_with_bounds_off_the_gunw_fails(make_gunw, dem_path, fake_sno
 
 
 def test_swe_change_needs_a_station(monkeypatch, make_gunw, dem_path, fake_snotel, fake_fsca, station):
-    monkeypatch.setattr(process, "search_snotel", lambda footprint: station.iloc[:0])
+    monkeypatch.setattr("hyp3_snow.nisar_swe.search_snotel", lambda footprint: station.iloc[:0])
     with pytest.raises(ValueError, match="No SNOTEL station in the GUNW footprint"):
         process.retrieve_nearest_neighbor_swe_change(make_gunw("2026-01-14", "2026-02-07"), dem_path, "spires")
 

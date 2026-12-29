@@ -12,6 +12,15 @@ IDENTIFICATION_GROUP = 'science/LSAR/identification'
 
 # NISAR passes over a frame every this many days
 NISAR_REPEAT_DAYS = 12
+# Looks averaged into a pixel of the 80 m unwrapped interferogram of a GUNW: 13 in range times 16 in azimuth, in
+# the 40 MHz mode
+NISAR_NOMINAL_LOOKS = 13 * 16
+# How many of those looks are independent, since the RSLC is sampled finer than its resolution. As isce3 computes
+# it for SNAPHU (get_effective_looks in nisar/workflows/unwrap.py): the nominal looks times sample spacing over
+# resolution [meters], in range (resolution: speed of light / (2 * bandwidth)) and along track (resolution: orbit
+# speed / azimuth bandwidth). The along-track spacing is the ground track speed times the zero-Doppler time
+# spacing. About 129.5.
+NISAR_EFFECTIVE_LOOKS = NISAR_NOMINAL_LOOKS * (3.123 / 3.747) * (4.472 / 5.985)
 
 # NISAR DEM v1.2 mosaic at ASF: Copernicus-derived, heights in meters above the WGS84 ellipsoid
 NISAR_DEM_URL = 'https://nisar.asf.earthdatacloud.nasa.gov/NISAR/DEM/v1.2/EPSG4326/EPSG4326.vrt'

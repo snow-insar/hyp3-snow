@@ -132,7 +132,7 @@ def fake_snotel(monkeypatch, station):
         swe = SWE_RATE * days * PATTERN[STATION_ROW, STATION_COLUMN]
         return pd.DataFrame({"swe": swe, "snow_depth": 3 * swe}, index=times)
 
-    monkeypatch.setattr("hyp3_snow.nearest_neighbor_swe_retrieval.process.search_snotel", lambda footprint: station)
+    monkeypatch.setattr("hyp3_snow.nisar_swe.search_snotel", lambda footprint: station)
     monkeypatch.setattr("hyp3_snow.phase_referencing.download_snotel", download_snotel)
 
 

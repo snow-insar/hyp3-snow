@@ -34,23 +34,13 @@ def phase_at_stations(phase, longitude, latitude, epsg):
     return np.array(at_stations)
 
 
-def reference_phase(phase, station_phase, expected_phase):
-    """Shift `phase` [radians] by one offset so that it agrees with the stations.
+def snotel_phase_offsets(phase, incidence_angle, stations, times, wavelength, epsg):
+    """Phase measured at each SNOTEL station minus the phase its SWE change predicts [radians].
 
-    The offset is the median, over stations, of the phase measured at the station minus the phase expected there.
-    Stations with no measured or no expected phase are left out; with none left there is nothing to reference to.
-    """
-    offsets = np.asarray(station_phase) - np.asarray(expected_phase)
-    if not np.isfinite(offsets).any():
-        raise ValueError('No SNOTEL station has both a measured and an expected phase to reference to')
-    return phase - np.nanmedian(offsets)
-
-
-def reference_using_all_snotels(phase, incidence_angle, stations, times, wavelength, epsg):
-    """Shift `phase` (y, x) so that, at the SNOTEL stations, it agrees with the phase their SWE changes predict.
-
-    `stations` is the table from search_snotel, `times` the two overpass times (UTC) and `incidence_angle` the local
-    incidence angle [radians] on the phase grid.
+    `phase` is on a ('y', 'x') grid in projection `epsg`, `stations` is the table from search_snotel, `times` the two
+    overpass times (UTC) and `incidence_angle` the local incidence angle [radians] on the phase grid. Stations with
+    no measured or no expected phase are left out; with none left there is nothing to reference the phase to.
+    Subtracting the median of the offsets from the phase references it to the stations.
     """
     # SWE change at each station between the hourly readings nearest the two overpasses, NaN if either is too far.
     # The download is padded a day each side because the station's dates are local, not UTC.
@@ -66,5 +56,9 @@ def reference_using_all_snotels(phase, incidence_angle, stations, times, wavelen
     station_phase = phase_at_stations(phase, *position)
     station_incidence_angle = phase_at_stations(incidence_angle, *position)
     expected_phase = swe_change_to_phase(np.array(station_swe_change), station_incidence_angle, wavelength)
-    log.info('Referenced to %d of %d SNOTEL stations', np.isfinite(station_phase - expected_phase).sum(), len(stations))
-    return reference_phase(phase, station_phase, expected_phase)
+    offsets = station_phase - expected_phase
+    offsets = offsets[np.isfinite(offsets)]
+    if offsets.size == 0:
+        raise ValueError('No SNOTEL station has both a measured and an expected phase to reference to')
+    log.info('%d of %d SNOTEL stations have a phase offset', offsets.size, len(stations))
+    return offsets
